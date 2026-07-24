@@ -1,0 +1,6 @@
+{
+  "name": "国省考15年真题库与艾宾浩斯备考系统",
+  "description": "涵盖2010-2026年国考、联考及全国16考区真题与预测套卷、AI智能阅卷诊断报告、申论与结构化AI面试考场、艾宾浩斯遗忘曲线复习、错题分析、离线刷题模式及真题闯关/错题对战小游戏。",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
