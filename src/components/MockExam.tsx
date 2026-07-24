@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   FileText, 
   Clock, 
@@ -14,10 +14,13 @@ import {
   RotateCcw,
   BookOpen,
   AlertTriangle,
-  Bell
+  Bell,
+  ShieldCheck,
+  Scale
 } from 'lucide-react';
 import { ExamPaper, Question, EssayQuestion, AIEssayGradingResult, AIPaperEvaluationResult } from '../types';
 import { ESSAY_MOCK_LIST } from '../data/mockQuestions';
+import { generateFullPaperQuestions, getCategorySpecs } from '../utils/paperGenerator';
 
 interface MockExamProps {
   papers: ExamPaper[];
@@ -165,9 +168,15 @@ export const MockExam: React.FC<MockExamProps> = ({
     setAlertDismissed(false);
   };
 
-  const paperQuestions = selectedPaper
-    ? questions.filter(q => selectedPaper.questionIds.includes(q.id))
-    : [];
+  const paperQuestions = useMemo(() => {
+    if (!selectedPaper) return [];
+    return generateFullPaperQuestions(selectedPaper, questions);
+  }, [selectedPaper, questions]);
+
+  const categorySpecs = useMemo(() => {
+    if (!selectedPaper) return [];
+    return getCategorySpecs(selectedPaper.totalQuestions);
+  }, [selectedPaper]);
 
   const handleSelectAnswer = (qId: string, choice: string) => {
     setUserAnswers(prev => ({ ...prev, [qId]: choice }));
@@ -314,10 +323,24 @@ export const MockExam: React.FC<MockExamProps> = ({
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-xs px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 font-bold border border-indigo-800">
-                      {p.region}
-                    </span>
-                    <span className="text-xs text-slate-400 flex items-center space-x-1">
+                    <div className="flex items-center space-x-1.5 flex-wrap gap-y-1">
+                      <span className="text-xs px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 font-bold border border-indigo-800">
+                        {p.region}
+                      </span>
+                      {p.title.includes('行政执法') && (
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-amber-950 text-amber-300 font-bold border border-amber-800 flex items-center">
+                          <Scale className="w-3 h-3 mr-1" />
+                          行政执法类
+                        </span>
+                      )}
+                      {(p.title.includes('公安') || p.id.includes('ga')) && (
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-teal-950 text-teal-300 font-bold border border-teal-800 flex items-center">
+                          <ShieldCheck className="w-3 h-3 mr-1" />
+                          广东公安特色
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-xs text-slate-400 flex items-center space-x-1 shrink-0">
                       <Clock className="w-3.5 h-3.5 text-slate-500" />
                       <span>{p.durationMinutes}分钟 / 100分</span>
                     </span>
@@ -328,13 +351,13 @@ export const MockExam: React.FC<MockExamProps> = ({
                   </h3>
 
                   <p className="text-xs text-slate-400 mt-2">
-                    涵盖常识、言语理解、数量关系、判断推理及资料分析等完整题型
+                    全真{p.totalQuestions}题（常识判断、言语理解、数量关系、判断推理及资料分析）
                   </p>
                 </div>
 
                 <div className="flex items-center justify-between pt-3 border-t border-slate-800">
-                  <span className="text-xs text-slate-500 font-mono">
-                    包含精选真题 {p.questionIds.length} 道
+                  <span className="text-xs text-indigo-300 font-mono font-semibold bg-indigo-950/60 px-2.5 py-1 rounded-lg border border-indigo-800/80">
+                    全真试卷 {p.totalQuestions} 题
                   </span>
                   <button
                     onClick={() => startPaperExam(p)}
@@ -363,10 +386,22 @@ export const MockExam: React.FC<MockExamProps> = ({
                 className="bg-slate-900 border border-slate-800 rounded-2xl p-5 hover:border-emerald-500/50 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
               >
                 <div className="space-y-1">
-                  <div className="flex items-center space-x-2 text-xs">
+                  <div className="flex items-center space-x-2 text-xs flex-wrap gap-y-1">
                     <span className="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 font-bold border border-emerald-800">
                       申论全真题
                     </span>
+                    {essay.title.includes('行政执法') && (
+                      <span className="px-2 py-0.5 rounded bg-amber-950 text-amber-300 font-bold border border-amber-800 text-[10px] flex items-center">
+                        <Scale className="w-3 h-3 mr-1" />
+                        行政执法专项
+                      </span>
+                    )}
+                    {(essay.title.includes('公安') || essay.id.includes('ga')) && (
+                      <span className="px-2 py-0.5 rounded bg-teal-950 text-teal-300 font-bold border border-teal-800 text-[10px] flex items-center">
+                        <ShieldCheck className="w-3 h-3 mr-1" />
+                        广东公安特色专卷
+                      </span>
+                    )}
                     <span className="text-slate-400">{essay.year}年 {essay.region}</span>
                     <span className="text-slate-400">满分 {essay.totalScore}分</span>
                   </div>
@@ -475,32 +510,49 @@ export const MockExam: React.FC<MockExamProps> = ({
 
         {/* Answer Sheet Drawer */}
         {showAnswerSheet && (
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-3">
-            <div className="text-xs font-bold text-slate-300 flex justify-between items-center">
-              <span>答题卡（点击题号可快速跳转）</span>
-              <span className="text-slate-500">已做 {Object.keys(userAnswers).length} / {paperQuestions.length} 题</span>
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+            <div className="text-xs font-bold text-slate-300 flex justify-between items-center border-b border-slate-800 pb-2">
+              <span className="flex items-center space-x-1.5 text-indigo-300 font-bold">
+                <Layers className="w-4 h-4 text-indigo-400" />
+                <span>全真模考答题卡（按标准考试题型分布）</span>
+              </span>
+              <span className="text-slate-400 font-mono">已做 {Object.keys(userAnswers).length} / {paperQuestions.length} 题</span>
             </div>
-            <div className="grid grid-cols-6 sm:grid-cols-10 md:grid-cols-15 gap-2">
-              {paperQuestions.map((q, idx) => {
-                const isAnswered = !!userAnswers[q.id];
-                const isCurrent = idx === currentQuestionIndex;
+
+            <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
+              {categorySpecs.map((spec, specIdx) => {
+                const sectionQuestions = paperQuestions.slice(spec.startNum - 1, spec.endNum);
                 return (
-                  <button
-                    key={q.id}
-                    onClick={() => {
-                      setCurrentQuestionIndex(idx);
-                      setShowAnswerSheet(false);
-                    }}
-                    className={`h-8 rounded-lg text-xs font-mono font-bold transition-all ${
-                      isCurrent
-                        ? 'ring-2 ring-indigo-400 bg-indigo-600 text-white'
-                        : isAnswered
-                        ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/50'
-                        : 'bg-slate-950 text-slate-400 border border-slate-800 hover:bg-slate-800'
-                    }`}
-                  >
-                    {idx + 1}
-                  </button>
+                  <div key={spec.category} className="space-y-2">
+                    <div className="text-[11px] font-bold text-indigo-300 bg-indigo-950/80 px-2.5 py-1 rounded-lg border border-indigo-800/60 inline-block">
+                      第{['一', '二', '三', '四', '五'][specIdx]}部分 {spec.category}（第{spec.startNum}-{spec.endNum}题，共{spec.count}题）
+                    </div>
+                    <div className="grid grid-cols-6 sm:grid-cols-10 md:grid-cols-15 gap-2">
+                      {sectionQuestions.map((q, sIdx) => {
+                        const globalIdx = spec.startNum - 1 + sIdx;
+                        const isAnswered = !!userAnswers[q.id];
+                        const isCurrent = globalIdx === currentQuestionIndex;
+                        return (
+                          <button
+                            key={q.id}
+                            onClick={() => {
+                              setCurrentQuestionIndex(globalIdx);
+                              setShowAnswerSheet(false);
+                            }}
+                            className={`h-8 rounded-lg text-xs font-mono font-bold transition-all ${
+                              isCurrent
+                                ? 'ring-2 ring-indigo-400 bg-indigo-600 text-white shadow-md'
+                                : isAnswered
+                                ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/50'
+                                : 'bg-slate-950 text-slate-400 border border-slate-800 hover:bg-slate-800'
+                            }`}
+                          >
+                            {globalIdx + 1}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 );
               })}
             </div>
